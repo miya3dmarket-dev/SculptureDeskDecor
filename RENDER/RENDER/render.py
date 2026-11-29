@@ -102,6 +102,7 @@ def setup_photo_render(scene, output_file):
     scene.eevee.taa_render_samples = 512
 
     # JPEG settings
+    scene.render.image_settings.media_type = "IMAGE"
     scene.render.image_settings.file_format = "JPEG"
     scene.render.image_settings.color_mode = "RGB"
     scene.render.image_settings.quality = 90
@@ -158,7 +159,7 @@ def render_fbx(fbx_path, scene, blend_dir):
         # Output paths
         photo_file = os.path.join(
             output_folder,
-            filename + "_render.png"
+            filename + "_render.jpg"
         )
 
         video_file = os.path.join(
@@ -174,7 +175,7 @@ def render_fbx(fbx_path, scene, blend_dir):
 
         setup_photo_render(scene, photo_file)
 
-        scene.frame_set(1)
+        scene.frame_set(61)
         bpy.context.view_layer.update()
 
         bpy.ops.render.render(write_still=True)
