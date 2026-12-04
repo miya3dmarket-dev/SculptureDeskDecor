@@ -3,7 +3,8 @@ import bpy
 import os
 import sys
 import traceback
-
+import math
+from mathutils import Vector
 # ------------------------------------------------------------
 # SETTINGS
 # ------------------------------------------------------------
@@ -21,8 +22,126 @@ RENDER_ENGINE = "BLENDER_EEVEE"
 MODEL_LOCATION = (0, 0, 0.35)
 SCALE_MULTIPLIER = 10.0
 
-# ------------------------------------------------------------
+EXTRA_PHOTO_ANGLES = [45, 90]
+EXTRA_PHOTO_DISTANCE_MULTIPLIER = 1.0
+EXTRA_PHOTO_TARGET_OFFSET = (0, 0, 0)
 
+# ------------------------------------------------------------
+def render_extra_photos(scene, obj, output_folder, filename):
+
+    original_camera = scene.camera
+    original_filepath = scene.render.filepath
+
+    if original_camera is None:
+        raise RuntimeError("Scene camera not found.")
+
+    # Ürünün gerçek geometrik merkezini hesapla
+    corners = [
+        obj.matrix_world @ Vector(corner)
+        for corner in obj.bound_box
+    ]
+
+    target = sum(corners, Vector((0, 0, 0))) / 8
+
+    target += Vector(EXTRA_PHOTO_TARGET_OFFSET)
+
+    # İlk kameranın gerçek konumunu al
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    evaluated_camera = original_camera.evaluated_get(depsgraph)
+
+    camera_position = evaluated_camera.matrix_world.translation.copy()
+
+    direction = camera_position - target
+
+    # İlk kameranın ürüne olan uzaklığı
+    distance = direction.length
+
+    distance *= EXTRA_PHOTO_DISTANCE_MULTIPLIER
+
+    # İlk kameranın yatay bakış yönünü koru
+    azimuth = math.atan2(direction.y, direction.x)
+
+    # Geçici kamera oluştur
+    temp_camera_data = original_camera.data.copy()
+    temp_camera_data.animation_data_clear()
+
+    temp_camera = bpy.data.objects.new(
+        "ExtraPhotoCamera",
+        temp_camera_data
+    )
+
+    scene.collection.objects.link(temp_camera)
+
+    scene.camera = temp_camera
+
+    try:
+
+        for angle in EXTRA_PHOTO_ANGLES:
+
+            elevation = math.radians(angle)
+
+            horizontal_distance = distance * math.cos(elevation)
+            vertical_distance = distance * math.sin(elevation)
+
+            # Yeni kamera konumu
+            temp_camera.location = target + Vector((
+
+                horizontal_distance * math.cos(azimuth),
+
+                horizontal_distance * math.sin(azimuth),
+
+                vertical_distance
+
+            ))
+
+            # Kamerayı ürüne yönlendir
+            # Tam üstten çekimde de ilk yatay yönü koru
+            temp_camera.rotation_mode = "XYZ"
+
+            temp_camera.rotation_euler = (
+
+                math.radians(90 - angle),
+
+                0,
+
+                azimuth + math.radians(90)
+
+            )
+
+            # Fotoğraf dosyası
+            photo_file = os.path.join(
+                output_folder,
+                f"{filename}_render_{angle}deg.jpg"
+            )
+
+            setup_photo_render(scene, photo_file)
+
+            bpy.context.view_layer.update()
+
+            print("\n" + "=" * 60)
+            print(f"STARTING {angle} DEGREE PHOTO RENDER")
+            print("=" * 60)
+
+            bpy.ops.render.render(write_still=True)
+
+            print(f"PHOTO FINISHED: {photo_file}")
+
+    finally:
+
+        # Orijinal kamerayı geri yükle
+        scene.camera = original_camera
+        scene.render.filepath = original_filepath
+
+        # Geçici kamerayı temizle
+        bpy.data.objects.remove(
+            temp_camera,
+            do_unlink=True
+        )
+
+        bpy.data.cameras.remove(temp_camera_data)
+
+        bpy.context.view_layer.update()
+        
 def get_fbx_files():
 
     if "--" not in sys.argv:
@@ -182,8 +301,16 @@ def render_fbx(fbx_path, scene, blend_dir):
 
         print(f"PHOTO FINISHED: {photo_file}")
 
+        # EXTRA PHOTO RENDERS
+        render_extra_photos(
+            scene,
+            obj,
+            output_folder,
+            filename
+        )
+        
         # VIDEO RENDER
-        print("\nSTARTING VIDEO RENDER")
+        """print("\nSTARTING VIDEO RENDER")
 
         setup_render(scene, video_file)
 
@@ -198,7 +325,7 @@ def render_fbx(fbx_path, scene, blend_dir):
         if os.path.exists(temp_video):
             os.replace(temp_video, video_file)
 
-        print(f"VIDEO FINISHED: {video_file}")
+        print(f"VIDEO FINISHED: {video_file}")"""
 
     finally:
 

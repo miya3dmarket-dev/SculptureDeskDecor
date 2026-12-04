@@ -4,7 +4,7 @@ setlocal
 
 set "BLENDER=C:\Program Files\Blender Foundation\Blender 5.1\blender.exe"
 set "BLEND_FILE=%~dp0render.blend"
-set "RENDER_PY=%~dp0render.py"
+set "RENDER_PY=%~dp0render_photos.py"
 set "SELECTION_FILE=%TEMP%\blender_fbx_selection.txt"
 
 echo FBX dosyalarini sec...
